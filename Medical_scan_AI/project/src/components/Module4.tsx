@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Eraser, Wand2 } from 'lucide-react';
 import { Gray, grayFromImageData, grayToImageData } from '@/lib/imaging';
 import { ModalityBundle } from '@/lib/trainer';
@@ -98,22 +98,21 @@ export function Module4({ modality, bundle, retraining, uploadGray }: Module4Pro
       const ae = bundle.models.ae;
       const m = maskRef.current;
       const known = inpaintSrc.slice();
-      let z = tf.randomNormal([1, IMG, IMG, 1]);
+      let z = tf.variable(tf.randomNormal([1, IMG, IMG, 1]));
       const opt = tf.train.adam(0.05);
       for (let iter = 0; iter < 40; iter++) {
         const grads = tf.variableGrads(() => {
-          const recon = ae.predict(z as tf.Tensor4D) as tf.Tensor4D;
+          const recon = ae.predict(z as unknown as tf.Tensor4D) as tf.Tensor4D;
           const flat = tf.reshape(recon, [IMG * IMG]) as tf.Tensor1D;
-          const maskT = tf.tensor1d(Array.from(m));
-          const knownT = tf.tensor1d(Array.from(known));
+          const maskT = tf.tensor1d(m);
+          const knownT = tf.tensor1d(known);
           const blended = maskT.mul(flat).add(maskT.mul(-1).add(1).mul(knownT));
           return tf.losses.meanSquaredError(knownT, blended) as tf.Scalar;
         }, [z as unknown as tf.Variable]);
-        opt.applyGradients(grads.valueSync());
-        z = (grads.valueSync() && z) || z;
-        grads.value().dispose();
+        opt.applyGradients(grads.grads as unknown as Parameters<tf.Optimizer['applyGradients']>[0]);
+        grads.value.dispose();
       }
-      const out = ae.predict(z as tf.Tensor4D) as tf.Tensor4D;
+      const out = ae.predict(z as unknown as tf.Tensor4D) as tf.Tensor4D;
       const arr = out.dataSync() as Float32Array;
       // composite: keep model output inside the mask, original pixels outside
       const result = inpaintSrc.slice();

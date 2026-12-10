@@ -259,3 +259,12 @@ export function ProbBar({
 }
 
 export { drawGray };
+
+export function Panel({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="rounded-xl border border-slate-700/60 bg-slate-900/60 p-4">
+      <h4 className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">{title}</h4>
+      <div className="space-y-3">{children}</div>
+    </div>
+  );
+}

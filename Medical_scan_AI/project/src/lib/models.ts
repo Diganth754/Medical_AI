@@ -139,17 +139,17 @@ export function predictClasses(model: tf.Sequential, x: tf.Tensor4D): number[][]
 export function buildAutoencoder(): { encoderLatent: tf.LayersModel; ae: tf.LayersModel } {
   const inp = tf.input({ shape: [IMG, IMG, 1] });
 
-  let t = tf.layers.conv2d({ filters: 16, kernelSize: 3, padding: 'same', activation: 'relu' }).apply(inp) as tf.Tensor3D;
-  t = tf.layers.maxPooling2d({ poolSize: 2 }).apply(t) as tf.Tensor3D;
-  t = tf.layers.conv2d({ filters: 8, kernelSize: 3, padding: 'same', activation: 'relu' }).apply(t) as tf.Tensor3D;
+  let t = tf.layers.conv2d({ filters: 16, kernelSize: 3, padding: 'same', activation: 'relu' }).apply(inp) as tf.SymbolicTensor;
+  t = tf.layers.maxPooling2d({ poolSize: 2 }).apply(t) as tf.SymbolicTensor;
+  t = tf.layers.conv2d({ filters: 8, kernelSize: 3, padding: 'same', activation: 'relu' }).apply(t) as tf.SymbolicTensor;
   // latent bottleneck at 8x8
-  const latent = tf.layers.conv2d({ filters: 4, kernelSize: 3, padding: 'same', activation: 'relu', name: 'latent_bottleneck' }).apply(t) as tf.Tensor3D;
+  const latent = tf.layers.conv2d({ filters: 4, kernelSize: 3, padding: 'same', activation: 'relu', name: 'latent_bottleneck' }).apply(t) as tf.SymbolicTensor;
 
-  let u = tf.layers.conv2dTranspose({ filters: 8, kernelSize: 3, padding: 'same', activation: 'relu' }).apply(latent) as tf.Tensor3D;
-  u = tf.layers.conv2dTranspose({ filters: 16, kernelSize: 3, strides: 2, padding: 'same', activation: 'relu' }).apply(u) as tf.Tensor3D;
+  let u = tf.layers.conv2dTranspose({ filters: 8, kernelSize: 3, padding: 'same', activation: 'relu' }).apply(latent) as tf.SymbolicTensor;
+  u = tf.layers.conv2dTranspose({ filters: 16, kernelSize: 3, strides: 2, padding: 'same', activation: 'relu' }).apply(u) as tf.SymbolicTensor;
   const out = tf.layers
     .conv2dTranspose({ filters: 1, kernelSize: 3, padding: 'same', activation: 'sigmoid' })
-    .apply(u) as tf.Tensor3D;
+    .apply(u) as tf.SymbolicTensor;
 
   const ae = tf.model({ inputs: inp, outputs: out });
   ae.compile({ optimizer: tf.train.adam(0.004), loss: 'meanSquaredError' });
@@ -248,36 +248,38 @@ export function buildGenerator(numClasses: number) {
   const label = tf.input({ shape: [numClasses] });
   const merged = tf.layers
     .concatenate()
-    .apply([noise, label]) as tf.Tensor;
+    .apply([noise, label]) as tf.SymbolicTensor;
   let t = tf.layers
     .dense({ units: 8 * 8 * 32, activation: 'relu' })
-    .apply(merged) as tf.Tensor;
-  t = tf.layers.reshape({ targetShape: [8, 8, 32] }).apply(t) as tf.Tensor;
+    .apply(merged) as tf.SymbolicTensor;
+  t = tf.layers.reshape({ targetShape: [8, 8, 32] }).apply(t) as tf.SymbolicTensor;
   t = tf.layers
     .conv2dTranspose({ filters: 32, kernelSize: 3, strides: 2, padding: 'same', activation: 'relu' })
-    .apply(t) as tf.Tensor; // 16x16
+    .apply(t) as tf.SymbolicTensor; // 16x16
   t = tf.layers
     .conv2dTranspose({ filters: 16, kernelSize: 3, strides: 2, padding: 'same', activation: 'relu' })
-    .apply(t) as tf.Tensor; // 32x32
+    .apply(t) as tf.SymbolicTensor; // 32x32
   t = tf.layers
     .conv2dTranspose({ filters: 16, kernelSize: 3, padding: 'same', activation: 'relu' })
-    .apply(t) as tf.Tensor;
+    .apply(t) as tf.SymbolicTensor;
   const out = tf.layers
     .conv2dTranspose({ filters: 1, kernelSize: 3, padding: 'same', activation: 'sigmoid' })
-    .apply(t) as tf.Tensor; // 64x64
+    .apply(t) as tf.SymbolicTensor; // 64x64
   return tf.model({ inputs: [noise, label], outputs: out });
 }
 
 export function buildDiscriminator(numClasses: number) {
   const img = tf.input({ shape: [IMG, IMG, 1] });
   const label = tf.input({ shape: [numClasses] });
-  let t = tf.layers.conv2d({ filters: 16, kernelSize: 3, strides: 2, padding: 'same', activation: 'leakyrelu' }).apply(img) as tf.Tensor;
-  t = tf.layers.conv2d({ filters: 32, kernelSize: 3, strides: 2, padding: 'same', activation: 'leakyrelu' }).apply(t) as tf.Tensor;
-  t = tf.layers.flatten().apply(t) as tf.Tensor;
-  const merged = tf.layers.concatenate().apply([t, label]) as tf.Tensor;
+  let t = tf.layers.conv2d({ filters: 16, kernelSize: 3, strides: 2, padding: 'same' }).apply(img) as tf.SymbolicTensor;
+  t = tf.layers.leakyReLU({ alpha: 0.2 }).apply(t) as tf.SymbolicTensor;
+  t = tf.layers.conv2d({ filters: 32, kernelSize: 3, strides: 2, padding: 'same' }).apply(t) as tf.SymbolicTensor;
+  t = tf.layers.leakyReLU({ alpha: 0.2 }).apply(t) as tf.SymbolicTensor;
+  t = tf.layers.flatten().apply(t) as tf.SymbolicTensor;
+  const merged = tf.layers.concatenate().apply([t, label]) as tf.SymbolicTensor;
   const out = tf.layers
     .dense({ units: 1, activation: 'sigmoid' })
-    .apply(merged) as tf.Tensor;
+    .apply(merged) as tf.SymbolicTensor;
   const d = tf.model({ inputs: [img, label], outputs: out });
   d.compile({ optimizer: tf.train.adam(0.0008), loss: 'binaryCrossentropy' });
   return d;

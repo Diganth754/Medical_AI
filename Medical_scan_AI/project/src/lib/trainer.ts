@@ -131,20 +131,27 @@ export async function trainModality(
   const dLabels = tf.concat([realLabels, fakeLabels], 0);
   for (let iter = 0; iter < 14; iter++) {
     // --- discriminator step ---
-    const dLoss = tf.tidy(() => {
+    {
       const noise = tf.randomNormal([batch, latentDim]);
       const cls = tf.randomUniform([batch], 0, numClasses, 'int32');
       const lab = tf.oneHot(cls, numClasses);
       const fake = gen.predict([noise, lab]) as tf.Tensor4D;
-      const realIdx = Array.from({ length: batch }, () => Math.floor(rnd() * grays.length));
       const realArr = new Float32Array(batch * IMG * IMG);
-      realIdx.forEach((ri, b) => realArr.set(grays[ri], b * IMG * IMG));
+      for (let b = 0; b < batch; b++) {
+        realArr.set(grays[Math.floor(rnd() * grays.length)], b * IMG * IMG);
+      }
       const real = tf.tensor4d(realArr, [batch, IMG, IMG, 1]);
       const inp = tf.concat([real, fake], 0) as tf.Tensor4D;
       const labIn = tf.concat([lab, lab], 0);
-      return disc.trainOnBatch([inp, labIn], dLabels) as number;
-    });
-    void dLoss;
+      real.dispose();
+      fake.dispose();
+      await disc.trainOnBatch([inp, labIn], dLabels);
+      inp.dispose();
+      labIn.dispose();
+      noise.dispose();
+      lab.dispose();
+      cls.dispose();
+    }
 
     // --- generator step (fool the discriminator) ---
     const gLoss = tf.variableGrads(() => {
@@ -152,11 +159,11 @@ export async function trainModality(
       const cls = tf.randomUniform([batch], 0, numClasses, 'int32');
       const lab = tf.oneHot(cls, numClasses);
       const fake = gen.apply([noise, lab]) as tf.Tensor4D;
-      const verdict = disc.predict([fake, lab]) as tf.Tensor2D;
+      const verdict = disc.apply([fake, lab]) as tf.Tensor2D;
       return tf.losses.meanSquaredError(tf.onesLike(verdict), verdict) as tf.Scalar;
     }, gen.getWeights(true) as tf.Variable[]);
-    gOpt.applyGradients(gLoss.valueSync());
-    gLoss.value().dispose();
+    gOpt.applyGradients(gLoss.grads as unknown as Parameters<tf.Optimizer['applyGradients']>[0]);
+    gLoss.value.dispose();
     await tf.nextFrame();
   }
   realLabels.dispose();
@@ -178,14 +185,17 @@ export async function trainModality(
     for (let i = 0; i < x0.length; i++) {
       xNoisyStep[i] = Math.sqrt(abar) * x0[i] + Math.sqrt(1 - abar) * noise[i];
     }
-    const loss = tf.tidy(() => {
+    {
       const xt = tf.tensor4d(xNoisyStep, [1, IMG, IMG, 1]);
       const tIn = tf.fill([1, IMG, IMG, 1], t / DDPM_T) as tf.Tensor4D;
       const inp = tf.concat([xt, tIn], 3) as tf.Tensor4D;
       const target = tf.tensor4d(noise, [1, IMG, IMG, 1]);
-      return denoiser.trainOnBatch(inp, target) as number;
-    });
-    void loss;
+      await denoiser.trainOnBatch(inp, target);
+      xt.dispose();
+      tIn.dispose();
+      inp.dispose();
+      target.dispose();
+    }
     if (epoch % 8 === 0) {
       onProgress('Training diffusion denoiser', 0.9 + 0.1 * (epoch / 40));
       await tf.nextFrame();

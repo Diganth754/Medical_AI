@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Activity, Droplets, SlidersHorizontal, Wand2 } from 'lucide-react';
 import { Gray, addGaussianNoise, clahe, gaussianBlur, sobel } from '@/lib/imaging';
-import { GrayCanvas, Histogram } from './shared';
+import { GrayCanvas, Histogram, Panel } from './shared';
 
 export interface Module1Props {
   gray: Gray | null;
@@ -102,7 +102,7 @@ export function Module1({ gray, sourceLabel }: Module1Props) {
             </>
           ) : (
             <GrayCanvas
-              gray={leftCanvas ?? rightCanvas}
+              gray={leftCanvas}
               size={384}
               className="rounded-xl border border-slate-700"
             />
@@ -162,15 +162,6 @@ export function Module1({ gray, sourceLabel }: Module1Props) {
       <p className="text-xs text-slate-500">
         Source: {sourceLabel}. All operations run on the 64×64 analysis buffer in real time.
       </p>
-    </div>
-  );
-}
-
-export function Panel({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <div className="rounded-xl border border-slate-700/60 bg-slate-900/60 p-4">
-      <h4 className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">{title}</h4>
-      <div className="space-y-3">{children}</div>
     </div>
   );
 }

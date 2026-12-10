@@ -285,7 +285,7 @@ export function drawScanPixels(modality: ModalityId, classId: number, seed: numb
 
 /** Render a scan to grayscale pixel data (0..255) */
 export function scanToImageData(scan: GeneratedScan, seedOffset = 0): ImageData {
-  const { px } = drawScan(scan.modality, scan.classId, scan.seed + seedOffset);
+  const px = drawScanPixels(scan.modality, scan.classId, scan.seed + seedOffset);
   const data = new Uint8ClampedArray(IMG * IMG * 4);
   for (let i = 0; i < IMG * IMG; i++) {
     const v = Math.round(px[i] * 255);
@@ -305,7 +305,7 @@ export function drawScanToCanvas(
   seedOffset = 0,
   tint: 'none' | 'heat' = 'none',
 ) {
-  const px = drawScan(scan.modality, scan.classId, scan.seed + seedOffset).px;
+  const px = drawScanPixels(scan.modality, scan.classId, scan.seed + seedOffset);
   const src = document.createElement('canvas');
   src.width = IMG;
   src.height = IMG;

@@ -57,9 +57,10 @@ export function Module3({ modality, gray, sourceLabel, patientRef, bundle, retra
     if (!bundle || !gray || retraining) return null;
     const t = toTensor(gray);
     try {
-      const out = (bundle.models.cnn.predict(t) as import('@tensorflow/tfjs').Tensor2D).arraySync() as number[];
-      const idx = out.indexOf(Math.max(...out));
-      return { idx, name: classes[idx]?.name ?? '', abnormal: classes[idx]?.abnormal ?? false, conf: out[idx] };
+      const out = (bundle.models.cnn.predict(t) as import('@tensorflow/tfjs').Tensor2D).arraySync() as number[][];
+      const probs = out[0];
+      const idx = probs.indexOf(Math.max(...probs));
+      return { idx, name: classes[idx]?.name ?? '', abnormal: classes[idx]?.abnormal ?? false, conf: probs[idx] };
     } finally {
       t.dispose();
     }
@@ -173,7 +174,7 @@ export function Module3({ modality, gray, sourceLabel, patientRef, bundle, retra
                   <p>
                     <span className="font-semibold text-white">Findings:</span>{' '}
                     {hasAnomaly
-                      ? `The autoencoder flags ${report!.boxes.length} focal region(s) of elevated reconstruction error in the ${spec.scanLabel.toLowerCase()}. The dominant region measures approximately ${report!.boxes[0].w * spec.pixelMm.toFixed(1)} × ${(report!.boxes[0].h * spec.pixelMm).toFixed(1)} mm (≈ ${report!.lesionAreaMm2.toFixed(0)} mm², peak error ${(report!.boxes[0].score * 100).toFixed(0)}%).`
+                      ? `The autoencoder flags ${report!.boxes.length} focal region(s) of elevated reconstruction error in the ${spec.scanLabel.toLowerCase()}. The dominant region measures approximately ${(report!.boxes[0].w * spec.pixelMm).toFixed(1)} × ${(report!.boxes[0].h * spec.pixelMm).toFixed(1)} mm (≈ ${report!.lesionAreaMm2.toFixed(0)} mm², peak error ${(report!.boxes[0].score * 100).toFixed(0)}%).`
                       : `No focal region exceeds the anomaly threshold. Pixel-wise reconstruction error is uniformly low (mean ${report!.meanError.toFixed(4)}), consistent with the model reconstructing this ${spec.scanLabel.toLowerCase()} without difficulty.`}
                   </p>
                   <p>

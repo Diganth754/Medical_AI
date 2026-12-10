@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Crosshair } from 'lucide-react';
+import * as tf from '@tensorflow/tfjs';
 import { Gray } from '@/lib/imaging';
 import { predictClasses, stackGrays, toTensor } from '@/lib/models';
 import { ModalityBundle } from '@/lib/trainer';
